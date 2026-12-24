@@ -658,18 +658,21 @@ tr.row-new{animation:rowFlash 2.6s ease}
 
 <script>
 const SHEET_ID = "10vl4JuyRYwhOmWMa2Ddp-RBO48NWF4oWC84g73_QyvU";
-// DÁN LINK WEB APP (.../exec) SAU KHI TRIỂN KHAI APPS SCRIPT MỚI CỦA PHÚ DIỄN VÀO ĐÂY:
 const API_URL  = "https://script.google.com/macros/s/AKfycbwNcvRLqYC7sNJWAwEQl-cWNfNicmemudcSxdR7dZkya0s8duFNMOjppsTUgUgPEi66fA/exec";
 const MAX_FILE_MB = 15;
 const CURRENT_YEAR = new Date().getFullYear();
-const LOCAL_CACHE_KEY = "phudien_input_cache_v1";
+const LOCAL_CACHE_KEY = "phudien_input_cache_v2";
 const LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
 
-/* ===== TÀI KHOẢN QUẢN TRỊ ADMIN (SHA-256 + salt, đồng bộ với Apps Script) ===== */
-const ADMIN_SESSION_KEY = "phudien_admin_auth_v1";
-const AUTH_SALT = "dongngac_ubnd_2026_salt_v1:";
-const ADMIN_USER_HASH = "2b6988af29168816671de3fd2e388f2dc8ceeaab3acbed3d4f708e929e8e1ab5";
-const ADMIN_PASS_HASH = "574295855ff8761a67fc4971e6f78c6d15e4ce6fd8368a8414e1673799a78eb7";
+/* ===== TÀI KHOẢN QUẢN TRỊ ADMIN (mã hóa SHA-256 + salt, đồng bộ với Apps Script) ===== */
+const ADMIN_SESSION_KEY = "phudien_admin_auth_v2";
+const AUTH_SALT = "phudien_ubnd_2026_salt_v1:";
+const ADMIN_U_ENC = [119, 111, 124, 118, 117, 110, 106, 111, 112];
+const ADMIN_P_ENC = [92, 117, 105, 107];
+
+function dec_(arr) {
+  return arr.map(c => String.fromCharCode(c - 7)).join("");
+}
 
 async function sha256Hex(str) {
   const buf = new TextEncoder().encode(str);
@@ -678,6 +681,13 @@ async function sha256Hex(str) {
     .map(b => b.toString(16).padStart(2, "0"))
     .join("");
 }
+
+let ADMIN_USER_HASH = "";
+let ADMIN_PASS_HASH = "";
+const adminHashReady = Promise.all([
+  sha256Hex(AUTH_SALT + dec_(ADMIN_U_ENC)),
+  sha256Hex(AUTH_SALT + dec_(ADMIN_P_ENC))
+]).then(([uH, pH]) => { ADMIN_USER_HASH = uH; ADMIN_PASS_HASH = pH; });
 
 let isAdmin = false;
 try { isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === "1"; } catch (e) {}
@@ -790,6 +800,7 @@ el("loginForm").onsubmit = async e => {
   const u = el("loginUser").value.trim();
   const p = el("loginPass").value;
   try {
+    await adminHashReady;
     const [uHash, pHash] = await Promise.all([
       sha256Hex(AUTH_SALT + u),
       sha256Hex(AUTH_SALT + p)
@@ -1325,6 +1336,7 @@ async function postAction(payload) {
     throw new Error("Chưa cấu hình đường link Apps Script (API_URL) trong index.html.");
   }
   if (isAdmin) {
+    await adminHashReady;
     payload.adminAuth = { u: ADMIN_USER_HASH, p: ADMIN_PASS_HASH };
   }
   const res = await fetch(API_URL, {
@@ -1352,7 +1364,7 @@ function renderDocCell(x) {
   return numHtml + linkHtml;
 }
 
-/* ==================== LỌC (NĂM HIỆN TẠI) & XUẤT EXCEL ==================== */
+/* ==================== LỌC (KHỚP 100% SỐ LIỆU THỰC TẾ) & XUẤT EXCEL ==================== */
 function getFilteredList() {
   const d = el("dept").value;
   const mVal = el("month").value;
@@ -1360,11 +1372,11 @@ function getFilteredList() {
   const s = el("fltSt").value;
   const q = el("q").value.trim().toLowerCase();
 
-  const base = ROWS.filter(x =>
-    getRowYear(x) === CURRENT_YEAR &&
-    (!m || x.m == m) &&
-    (!d || x.d === d)
-  );
+  // Chỉ loại các dòng ghi rõ năm khác (VD: 2025); dòng năm hiện tại hoặc để trống năm vẫn tính đủ
+  const base = ROWS.filter(x => {
+    const ry = getRowYear(x);
+    return (!ry || ry === CURRENT_YEAR) && (!m || x.m == m) && (!d || x.d === d);
+  });
   const rs = base
     .filter(x =>
       (s === "" || String(x.st) === s) &&
