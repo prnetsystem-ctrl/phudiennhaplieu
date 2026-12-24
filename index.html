@@ -668,7 +668,7 @@ const LOCAL_CACHE_TTL = 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_KEY = "phudien_admin_auth_v2";
 const AUTH_SALT = "phudien_ubnd_2026_salt_v1:";
 const ADMIN_U_ENC = [119, 111, 124, 118, 117, 110, 106, 111, 112];
-const ADMIN_P_ENC = [92, 117, 105, 107];
+const ADMIN_P_ENC = [92, 105, 117, 107];
 
 function dec_(arr) {
   return arr.map(c => String.fromCharCode(c - 7)).join("");
