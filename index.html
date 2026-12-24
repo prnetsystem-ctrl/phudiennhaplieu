@@ -1373,10 +1373,7 @@ function getFilteredList() {
   const q = el("q").value.trim().toLowerCase();
 
   // Chỉ loại các dòng ghi rõ năm khác (VD: 2025); dòng năm hiện tại hoặc để trống năm vẫn tính đủ
-  const base = ROWS.filter(x => {
-    const ry = getRowYear(x);
-    return (!ry || ry === CURRENT_YEAR) && (!m || x.m == m) && (!d || x.d === d);
-  });
+  const base = ROWS.filter(x => (!m || x.m == m) && (!d || x.d === d));
   const rs = base
     .filter(x =>
       (s === "" || String(x.st) === s) &&
